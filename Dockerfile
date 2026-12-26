@@ -9,7 +9,7 @@ RUN apt-get update \
 
 FROM ci AS base
 ENV DEBIAN_FRONTEND=noninteractive PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 HOST=0.0.0.0 PORT=8088 DATA_DIR=/data DISPLAY=:99 PULSE_SERVER=unix:/tmp/pulse.sock
-RUN apt-get update && apt-get install -y --no-install-recommends pulseaudio fluxbox x11-utils tini && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends pulseaudio fluxbox x11-utils tini python3-minimal && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 RUN python3 -I -S -c 'import fcntl'
 COPY package.json package-lock.json ./
