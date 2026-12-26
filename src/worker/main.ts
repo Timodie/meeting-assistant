@@ -279,6 +279,9 @@ process.on("message", async (m: any) => {
     );
     void emptyMeetingMonitor.check();
     send({ type: "status", status: "recording" });
+    // Bound a stuck or forgotten meeting (MAX_RECORDING_MINUTES, default 180); normal meetings end well before this.
+    const maxMinutes = Number(process.env.MAX_RECORDING_MINUTES) || 180;
+    setTimeout(() => { console.log(`Stopping after the ${maxMinutes}-minute recording limit`); void stop(); }, maxMinutes * 60_000).unref();
   } catch (e) {
     if (/auth_session_missing|auth_required|Zoom sign-in required/.test(String(e))) send({type:"zoom_auth_expired", zoomState});
     if (!stopRequested) await stop(recordingStorageFault(e));

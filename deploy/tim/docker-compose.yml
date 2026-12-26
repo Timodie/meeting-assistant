@@ -1,5 +1,6 @@
 # Tim's VPS deployment of GKhotyan/meeting-assistant (fork branch tim/720p-vps).
 # Copied to /docker/meeting-assistant/docker-compose.yml by deploy/tim/deploy-vps.sh; source rsynced to ./src.
+# Hardening follows deploy/tim/SECURITY-REVIEW.md (six-angle review, 2026-12-25).
 name: meeting-assistant
 services:
   app:
@@ -12,42 +13,57 @@ services:
     env_file: /docker/meeting-assistant/.env
     environment:
       CAPTURE_SIZE: "1280x720"
+      MAX_RECORDING_MINUTES: "180"
       ACCESS_MODE: "server"
       BIND_ADDRESS: "0.0.0.0"
-      PUBLIC_ORIGIN: "https://notetaker.srv1165258.hstgr.cloud"
-    # loopback publish for SSH-tunnel access; the reverse proxy reaches the container over the shared proxy network
+      PUBLIC_ORIGIN: "https://${APP_HOST:?required}"
+      RECORDING_MIN_FREE_MIB: "10240"
+      RECORDING_FINALIZATION_RESERVE_MIB: "512"
+    # loopback publish for SSH-tunnel access only; the reverse proxy reaches the container over its own network
     ports:
       - "127.0.0.1:8088:8088"
-    networks: [n8n_default]
+    networks:
+      traefik_meeting:
+        ipv4_address: 172.30.88.10
+    dns: [1.1.1.1, 9.9.9.9]
     volumes:
       - /docker/meeting-assistant/data:/data
       - /docker/meeting-assistant/data/recordings:/data/recordings
-    shm_size: 1gb
-    stop_grace_period: 90s
-    # resource fence: the VPS has 2 vCPUs shared with vidwell/bookwell/supabase
-    cpus: 1.6
-    mem_limit: 2560m
+    # resource fence: the VPS has 2 vCPUs shared with vidwell/bookwell/supabase; low priority under contention
+    cpus: 1.5
+    cpu_shares: 256
+    mem_limit: 3g
+    memswap_limit: 3g
+    oom_score_adj: 500
     pids_limit: 1024
+    shm_size: 512m
+    stop_grace_period: 90s
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER, SYS_CHROOT]
+    cap_add: [SETUID, SETGID, CHOWN]
+    read_only: true
     tmpfs:
-      - /tmp:size=512m
+      - /tmp:size=1536m,mode=1777
+      - /run:size=16m,mode=0755
+      - /var/lib/pulse:size=16m,mode=0755
+      - /root:size=256m,mode=0700
     logging:
       driver: json-file
       options: { max-size: 10m, max-file: "3" }
     labels:
       - traefik.enable=true
-      - traefik.docker.network=n8n_default
-      - traefik.http.routers.notetaker.rule=Host(`notetaker.srv1165258.hstgr.cloud`)
+      - traefik.docker.network=traefik_meeting
+      - traefik.http.routers.notetaker.rule=Host(`${APP_HOST}`) && !Path(`/health`)
       - traefik.http.routers.notetaker.entrypoints=websecure
       - traefik.http.routers.notetaker.tls=true
       - traefik.http.routers.notetaker.tls.certresolver=mytlschallenge
-      - traefik.http.routers.notetaker.middlewares=notetaker-headers@docker
-      - traefik.http.middlewares.notetaker-headers.headers.STSSeconds=31536000
+      - traefik.http.routers.notetaker.middlewares=notetaker-rate,notetaker-headers
+      - traefik.http.middlewares.notetaker-rate.ratelimit.average=20
+      - traefik.http.middlewares.notetaker-rate.ratelimit.burst=60
+      - traefik.http.middlewares.notetaker-headers.headers.stsSeconds=31536000
       - traefik.http.middlewares.notetaker-headers.headers.contentTypeNosniff=true
       - traefik.http.middlewares.notetaker-headers.headers.frameDeny=true
       - traefik.http.services.notetaker.loadbalancer.server.port=8088
 networks:
-  n8n_default: { external: true }
+  traefik_meeting: { external: true }

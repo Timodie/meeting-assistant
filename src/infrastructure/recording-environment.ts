@@ -16,7 +16,7 @@ function select(source: NodeJS.ProcessEnv, names: readonly string[]): Record<str
 
 export function meetingWorkerEnvironment(source = process.env) {
     const env = select(source, [...system, ...display, ...desktop, ...pulse,
-        'BOT_UI_LOCALE', 'PLAYWRIGHT_BROWSERS_PATH', 'FFMPEG']);
+        'BOT_UI_LOCALE', 'CAPTURE_SIZE', 'MAX_RECORDING_MINUTES', 'PLAYWRIGHT_BROWSERS_PATH', 'FFMPEG']);
     const browserPath = env.PLAYWRIGHT_BROWSERS_PATH;
     // Match Playwright's relative-path resolution without inheriting npm's environment.
     if (browserPath && browserPath !== '0')

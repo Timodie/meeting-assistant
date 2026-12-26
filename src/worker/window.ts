@@ -25,7 +25,7 @@ export async function maximizeZoomWindow(page: Page) {
     await page.waitForFunction(
       ([w, h]) => innerWidth >= w - 20 && innerHeight >= h - 180,
       [width, height],
-      { timeout: 5000 },
+      { timeout: 20000 },
     );
   } finally {
     await cdp.detach();
