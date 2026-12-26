@@ -1,0 +1,53 @@
+# Tim's VPS deployment of GKhotyan/meeting-assistant (fork branch tim/720p-vps).
+# Copied to /docker/meeting-assistant/docker-compose.yml by deploy/tim/deploy-vps.sh; source rsynced to ./src.
+name: meeting-assistant
+services:
+  app:
+    container_name: meeting-assistant
+    build:
+      context: ./src
+      target: standard
+    image: meeting-assistant:tim
+    restart: unless-stopped
+    env_file: /docker/meeting-assistant/.env
+    environment:
+      CAPTURE_SIZE: "1280x720"
+      ACCESS_MODE: "server"
+      BIND_ADDRESS: "0.0.0.0"
+      PUBLIC_ORIGIN: "https://notetaker.srv1165258.hstgr.cloud"
+    # loopback publish for SSH-tunnel access; the reverse proxy reaches the container over the shared proxy network
+    ports:
+      - "127.0.0.1:8088:8088"
+    networks: [n8n_default]
+    volumes:
+      - /docker/meeting-assistant/data:/data
+      - /docker/meeting-assistant/data/recordings:/data/recordings
+    shm_size: 1gb
+    stop_grace_period: 90s
+    # resource fence: the VPS has 2 vCPUs shared with vidwell/bookwell/supabase
+    cpus: 1.6
+    mem_limit: 2560m
+    pids_limit: 1024
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER, SYS_CHROOT]
+    tmpfs:
+      - /tmp:size=512m
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=n8n_default
+      - traefik.http.routers.notetaker.rule=Host(`notetaker.srv1165258.hstgr.cloud`)
+      - traefik.http.routers.notetaker.entrypoints=websecure
+      - traefik.http.routers.notetaker.tls=true
+      - traefik.http.routers.notetaker.tls.certresolver=mytlschallenge
+      - traefik.http.routers.notetaker.middlewares=notetaker-headers@docker
+      - traefik.http.middlewares.notetaker-headers.headers.STSSeconds=31536000
+      - traefik.http.middlewares.notetaker-headers.headers.contentTypeNosniff=true
+      - traefik.http.middlewares.notetaker-headers.headers.frameDeny=true
+      - traefik.http.services.notetaker.loadbalancer.server.port=8088
+networks:
+  n8n_default: { external: true }

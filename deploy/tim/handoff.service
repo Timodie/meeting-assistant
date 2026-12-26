@@ -1,0 +1,8 @@
+[Unit]
+Description=Meeting Assistant -> Vidwell hand-off (upload finished recordings)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /docker/meeting-assistant/handoff.py
+Nice=10
