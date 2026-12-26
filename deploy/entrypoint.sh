@@ -2,7 +2,10 @@
 set -eu
 umask 077
 mkdir -p -m 700 /data
-Xvfb :99 -screen 0 1920x1080x24 -ac -nolisten tcp >/tmp/xvfb.log 2>&1 &
+CAPTURE_SIZE="${CAPTURE_SIZE:-1920x1080}"
+case "$CAPTURE_SIZE" in [0-9][0-9][0-9]*x[0-9][0-9][0-9]*) ;; *) CAPTURE_SIZE=1920x1080 ;; esac
+export CAPTURE_SIZE
+Xvfb :99 -screen 0 "${CAPTURE_SIZE}x24" -ac -nolisten tcp >/tmp/xvfb.log 2>&1 &
 ready=0
 for attempt in $(seq 1 60); do
   if xdpyinfo -display :99 >/dev/null 2>&1; then ready=1; break; fi

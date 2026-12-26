@@ -109,6 +109,12 @@ export class AudioWriter {
     }
 }
 
+/** Capture geometry: CAPTURE_SIZE=WxH (default 1920x1080) must match the Xvfb screen started by deploy/entrypoint.sh. */
+export function captureSize(): string {
+    const v = process.env.CAPTURE_SIZE ?? "";
+    return /^\d{3,4}x\d{3,4}$/.test(v) ? v : "1920x1080";
+}
+
 export async function recordScreen(dir: string, options: {
     inputArgs?: string[];
     env?: NodeJS.ProcessEnv;
@@ -130,7 +136,7 @@ export async function recordScreen(dir: string, options: {
             "-framerate",
             "15",
             "-video_size",
-            "1920x1080",
+            captureSize(),
             "-i",
             process.env.DISPLAY || ":99",
         ]),
